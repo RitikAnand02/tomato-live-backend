@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tomato Live — Dispatch Status</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 6C12 3.8 13.4 2.5 15.5 2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M12 6C10.5 4.4 8.8 4 7.5 4.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="13.5" r="7.5" fill="currentColor"/>
+            <circle cx="9.6" cy="11.2" r="1.4" fill="white" fill-opacity="0.45"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Tomato Live</h1>
+          <p class="subtitle">Real-time Dispatch Status &amp; Control</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="overall-pill" class="status-pill is-loading">
+          <span class="pulse-dot"></span>
+          <span id="overall-label">Connecting…</span>
+        </div>
+        <button id="btn-toggle-live" class="btn btn-ghost" type="button" title="Pause or resume auto-refresh">
+          <span id="live-btn-label">Live · 1.5s</span>
+        </button>
+        <button id="btn-refresh" class="btn btn-ghost" type="button" title="Refresh now">
+          Refresh
+        </button>
+        <button id="btn-demo" class="btn btn-primary" type="button">
+          Run Live Demo
+        </button>
+      </div>
+    </header>
+
+    <!-- System Health & KPI Strip -->
+    <section class="kpi-grid" aria-label="System metrics">
+      <div class="card kpi-card">
+        <div class="kpi-label">Infrastructure</div>
+        <div class="service-rows">
+          <div class="service-row">
+            <span class="service-name"><span id="dot-api" class="dot"></span>Spring API</span>
+            <span id="meta-api" class="mono muted">—</span>
+          </div>
+          <div class="service-row">
+            <span class="service-name"><span id="dot-pg" class="dot"></span>PostgreSQL</span>
+            <span id="meta-pg" class="mono muted">—</span>
+          </div>
+          <div class="service-row">
+            <span class="service-name"><span id="dot-redis" class="dot"></span>Redis</span>
+            <span id="meta-redis" class="mono muted">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-label">Riders Online</div>
+        <div class="kpi-value">
+          <span id="kpi-riders-online">0</span>
+          <span class="kpi-denom">/ <span id="kpi-riders-total">0</span></span>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div id="bar-capacity" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <span class="kpi-hint"><span id="kpi-cap-reserved">0</span>/<span id="kpi-cap-total">0</span> capacity reserved</span>
+        </div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-label">Orders</div>
+        <div class="kpi-value">
+          <span id="kpi-orders-total">0</span>
+        </div>
+        <div class="kpi-breakdown">
+          <span><strong id="kpi-orders-waiting">0</strong> waiting</span>
+          <span><strong id="kpi-orders-assigned">0</strong> assigned</span>
+          <span><strong id="kpi-orders-placed">0</strong> placed</span>
+        </div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-label">Active Offers</div>
+        <div class="kpi-value">
+          <span id="kpi-offers-pending">0</span>
+          <span class="kpi-denom">pending</span>
+        </div>
+        <div class="kpi-breakdown">
+          <span class="text-green"><strong id="kpi-offers-accepted">0</strong> accepted</span>
+          <span><strong id="kpi-offers-expired">0</strong> expired</span>
+        </div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-label">Dispatch Queue</div>
+        <div class="kpi-value">
+          <span id="kpi-outbox-pending">0</span>
+          <span class="kpi-denom">outbox</span>
+        </div>
+        <div class="kpi-breakdown">
+          <span>Stream <strong id="kpi-stream-len">0</strong></span>
+          <span>Lag <strong id="kpi-stream-lag">0</strong></span>
+          <span>Pending <strong id="kpi-stream-pending">0</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pipeline Flow Strip -->
+    <section class="card pipeline-card" aria-label="Dispatch pipeline flow">
+      <div class="pipeline-head">
+        <h2>Dispatch Pipeline</h2>
+        <span id="pipeline-config" class="muted small">Radius: — km · Offer TTL: — s · Stale: — s</span>
+      </div>
+      <div class="pipeline-flow">
+        <div class="stage">
+          <span class="stage-name">Placed</span>
+          <span id="stage-placed" class="stage-count">0</span>
+        </div>
+        <span class="stage-arrow" aria-hidden="true">→</span>
+        <div class="stage">
+          <span class="stage-name">Ready (Waiting)</span>
+          <span id="stage-waiting" class="stage-count stage-amber">0</span>
+        </div>
+        <span class="stage-arrow" aria-hidden="true">→</span>
+        <div class="stage">
+          <span class="stage-name">Outbox Relay</span>
+          <span id="stage-outbox" class="stage-count stage-blue">0</span>
+        </div>
+        <span class="stage-arrow" aria-hidden="true">→</span>
+        <div class="stage">
+          <span class="stage-name">Redis Stream</span>
+          <span id="stage-stream" class="stage-count stage-blue">0</span>
+        </div>
+        <span class="stage-arrow" aria-hidden="true">→</span>
+        <div class="stage">
+          <span class="stage-name">Pending Offer</span>
+          <span id="stage-pending" class="stage-count stage-amber">0</span>
+        </div>
+        <span class="stage-arrow" aria-hidden="true">→</span>
+        <div class="stage">
+          <span class="stage-name">Accepted</span>
+          <span id="stage-accepted" class="stage-count stage-green">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Orders -->
+      <section class="card panel">
+        <div class="panel-head">
+          <h2>Orders</h2>
+          <div class="tabs" role="tablist" aria-label="Order filter">
+            <button class="tab is-active" data-order-filter="all" type="button">All</button>
+            <button class="tab" data-order-filter="waiting" type="button">Waiting</button>
+            <button class="tab" data-order-filter="assigned" type="button">Assigned</button>
+            <button class="tab" data-order-filter="placed" type="button">Placed</button>
+          </div>
+        </div>
+        <div id="orders-list" class="panel-body"></div>
+      </section>
+
+      <!-- Right Column: Offers / Riders / Create -->
+      <section class="card panel">
+        <div class="panel-head">
+          <div class="tabs" role="tablist" aria-label="Operations panel">
+            <button class="tab is-active" data-side-tab="offers" type="button">
+              Offers <span id="badge-offers" class="tab-badge">0</span>
+            </button>
+            <button class="tab" data-side-tab="riders" type="button">
+              Riders <span id="badge-riders" class="tab-badge">0</span>
+            </button>
+            <button class="tab" data-side-tab="create" type="button">
+              + Create
+            </button>
+          </div>
+        </div>
+
+        <div id="side-offers" class="panel-body"></div>
+        <div id="side-riders" class="panel-body is-hidden"></div>
+        <div id="side-create" class="panel-body is-hidden">
+          <form id="form-rider" class="create-form">
+            <h3>New Rider</h3>
+            <p class="muted small">Adds a rider to PostgreSQL and pings their starting location in Redis.</p>
+            <div class="form-row">
+              <label>
+                Capacity
+                <input id="rider-capacity" type="number" min="1" max="10" value="2" required />
+              </label>
+              <label>
+                City Preset
+                <select id="rider-preset">
+                  <option value="12.9716,77.5946">Bengaluru (12.97, 77.59)</option>
+                  <option value="19.0760,72.8777">Mumbai (19.08, 72.88)</option>
+                  <option value="28.6139,77.2090">Delhi (28.61, 77.21)</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                Latitude
+                <input id="rider-lat" type="number" step="0.0001" value="12.9716" required />
+              </label>
+              <label>
+                Longitude
+                <input id="rider-lng" type="number" step="0.0001" value="77.5946" required />
+              </label>
+            </div>
+            <button class="btn btn-dark" type="submit">Add Rider &amp; Go Online</button>
+          </form>
+
+          <hr class="divider" />
+
+          <form id="form-order" class="create-form">
+            <h3>New Order</h3>
+            <p class="muted small">Places an order at pickup coordinates. Optionally mark it READY immediately to trigger dispatch.</p>
+            <div class="form-row">
+              <label>
+                City Preset
+                <select id="order-preset">
+                  <option value="12.9716,77.5946">Bengaluru (12.97, 77.59)</option>
+                  <option value="19.0760,72.8777">Mumbai (19.08, 72.88)</option>
+                  <option value="28.6139,77.2090">Delhi (28.61, 77.21)</option>
+                </select>
+              </label>
+              <label class="checkbox-field">
+                <input id="order-auto-ready" type="checkbox" checked />
+                <span>Mark READY immediately</span>
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                Pickup Lat
+                <input id="order-lat" type="number" step="0.0001" value="12.9716" required />
+              </label>
+              <label>
+                Pickup Lng
+                <input id="order-lng" type="number" step="0.0001" value="77.5946" required />
+              </label>
+            </div>
+            <button class="btn btn-primary" type="submit">Place Order</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Live Activity Log -->
+    <section class="card log-card" aria-label="Live event log">
+      <div class="panel-head">
+        <h2>Live Activity Log</h2>
+        <div class="log-meta">
+          <span id="last-updated" class="muted small">Last updated: —</span>
+          <button id="btn-clear-log" class="btn btn-link" type="button">Clear</button>
+        </div>
+      </div>
+      <div id="activity-log" class="log-list">
+        <div class="log-empty">Waiting for events…</div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Tomato Live Backend · Spring Boot 3.5 · PostgreSQL 16 · Redis Streams &amp; GEO</span>
+      <span class="mono">/status · /riders · /orders · /offers</span>
+    </footer>
+  </div>
+
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
