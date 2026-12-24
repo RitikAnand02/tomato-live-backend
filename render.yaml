@@ -1,0 +1,51 @@
+# Render Blueprint for Tomato Live Backend (Spring Boot + PostgreSQL + Key Value/Redis)
+# Docs: https://render.com/docs/blueprint-spec
+
+databases:
+  - name: tomato-live-db
+    databaseName: tomato_live
+    user: tomato_live
+    plan: free # Note: free Postgres expires after 30 days; switch to basic-256mb for persistence
+    ipAllowList: [] # internal network access only
+
+services:
+  # Managed Redis-compatible store (supports GEOSEARCH and Streams)
+  - type: keyvalue
+    name: tomato-live-redis
+    plan: free
+    ipAllowList: [] # internal network access only
+
+  # Spring Boot API + bundled static dashboard UI + scheduled dispatch worker
+  - type: web
+    name: tomato-live-backend
+    runtime: docker
+    plan: free # Note: free web services sleep after 15m idle; switch to starter for 24/7 dispatch worker
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tomato-live-db
+          property: connectionString
+      - key: DATABASE_USERNAME
+        fromDatabase:
+          name: tomato-live-db
+          property: user
+      - key: DATABASE_PASSWORD
+        fromDatabase:
+          name: tomato-live-db
+          property: password
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tomato-live-redis
+          property: connectionString
+      - key: REDIS_HOST
+        fromService:
+          type: keyvalue
+          name: tomato-live-redis
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          type: keyvalue
+          name: tomato-live-redis
+          property: port
